@@ -68,7 +68,61 @@ function SkillInput({ skills, onChange }) {
   );
 }
 
-export default function ProfileModal({ open, onClose, onSaved, user, welcome = false }) {
+// Tucked-away "danger zone": asks for the password before deleting the account for good.
+function DeleteAccount({ onDeleted }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setDeleting(true);
+    try {
+      await api("/api/users/me", { method: "DELETE", body: { password } });
+      onDeleted();
+    } catch (err) {
+      setError(err.message);
+      setDeleting(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <div className="border-t border-line pt-5">
+        <button type="button" onClick={() => setOpen(true)} className="text-sm text-muted underline-offset-4 hover:text-danger hover:underline">
+          Delete account…
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4 rounded-2xl border border-danger/40 bg-danger/5 p-4">
+      <p className="text-sm text-ink">
+        <span className="font-semibold">Delete your account?</span> This removes your profile, your projects with their
+        comments and requests, and everything you&rsquo;ve posted elsewhere. It can&rsquo;t be undone.
+      </p>
+      <div>
+        <label htmlFor="delete-password" className="label">Type your password to confirm</label>
+        <input id="delete-password" type="password" autoComplete="current-password" required autoFocus
+          className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={deleting || !password} className="btn bg-danger px-4 py-2 text-sm text-on-tomato hover:opacity-90">
+          {deleting ? "Deleting…" : "Delete my account"}
+        </button>
+        <button type="button" onClick={() => { setOpen(false); setPassword(""); setError(""); }} className="btn btn-ghost px-4 py-2 text-sm">
+          Keep it
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default function ProfileModal({ open, onClose, onSaved, onAccountDeleted, user, welcome = false }) {
   // Seeded from the user each time the modal opens (the parent remounts it via `key`).
   const [role, setRole] = useState(ROLES.includes(user?.role) ? user.role : "");
   const [skills, setSkills] = useState(user?.skills ?? []);
@@ -97,6 +151,7 @@ export default function ProfileModal({ open, onClose, onSaved, user, welcome = f
 
   return (
     <Overlay open={open} onClose={onClose} title={welcome ? "Welcome aboard" : "Your profile"}>
+      <>
       <form onSubmit={submit} className="space-y-6">
         <div className="flex items-center gap-4">
           <Avatar name={user?.name} size={52} />
@@ -142,6 +197,13 @@ export default function ProfileModal({ open, onClose, onSaved, user, welcome = f
           <button type="button" onClick={onClose} className="btn btn-ghost">{welcome ? "Later" : "Cancel"}</button>
         </div>
       </form>
+
+      {!welcome && onAccountDeleted && (
+        <div className="mt-8">
+          <DeleteAccount onDeleted={onAccountDeleted} />
+        </div>
+      )}
+      </>
     </Overlay>
   );
 }
