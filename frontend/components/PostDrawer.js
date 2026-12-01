@@ -176,8 +176,9 @@ export default function PostDrawer({ post, user, onClose, onToggleLike, onCommen
                       </p>
                       <p className="mt-0.5 whitespace-pre-line text-sm text-ink-2 break-words">{c.content}</p>
                     </div>
-                    {c.author?.id === user?.id && (
-                      <button type="button" onClick={() => remove(c.id)} aria-label="Delete comment"
+                    {(c.author?.id === user?.id || isOwner) && (
+                      <button type="button" onClick={() => remove(c.id)}
+                        aria-label={c.author?.id === user?.id ? "Delete comment" : `Remove ${c.author?.name ?? "this"}'s comment`}
                         className="self-start rounded-full p-1.5 text-faint opacity-0 transition-opacity hover:text-danger group-hover:opacity-100 focus-visible:opacity-100">
                         <TrashIcon size={15} />
                       </button>

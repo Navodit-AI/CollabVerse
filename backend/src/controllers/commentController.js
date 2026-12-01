@@ -66,13 +66,15 @@ export const deleteComment = async (req, res) => {
         if (!isValidObjectId(id)) return res.status(400).json({ message: "Invalid comment ID" });
         const userId = req.user.id;
 
-        const comment = await prisma.comment.findUnique({ where: { id } });
+        const comment = await prisma.comment.findUnique({
+            where: { id },
+            include: { post: { select: { authorId: true } } },
+        });
         if (!comment) return res.status(404).json({ message: "Comment not found" });
 
-        // Allow deletion if user owns the comment OR owns the post (optional, but good for moderation)
-        // For now, simple ownership check:
-        if (comment.authorId !== userId) {
-            return res.status(403).json({ message: "Unauthorized to delete this comment" });
+        // The comment's author can delete it, and so can the project owner (moderation).
+        if (comment.authorId !== userId && comment.post?.authorId !== userId) {
+            return res.status(403).json({ message: "Only the comment's author or the project owner can delete it" });
         }
 
         await prisma.comment.delete({ where: { id } });
