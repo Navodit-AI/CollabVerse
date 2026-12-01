@@ -349,6 +349,11 @@ export default function Dashboard() {
         user={user}
         onClose={() => setProfileMode(null)}
         onSaved={() => tab === "peers" && setReloadKey((k) => k + 1)}
+        onAccountDeleted={() => {
+          clearSession();
+          sessionStorage.removeItem("verse-chat");
+          router.push("/");
+        }}
       />
 
       <PostDrawer
