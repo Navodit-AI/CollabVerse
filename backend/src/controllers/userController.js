@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import prisma from "../utils/prisma.js";
 import { cleanSkills } from "../utils/validate.js";
 
@@ -106,5 +107,41 @@ export const updateProfile = async (req, res) => {
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Failed to update profile" });
+    }
+};
+
+// DELETE /api/users/me  { password } -> removes the account and everything it owns.
+// Wrong password is 403 (not 401) so the client doesn't treat it as an expired session.
+export const deleteAccount = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { password } = req.body ?? {};
+        if (typeof password !== "string" || !password) {
+            return res.status(400).json({ message: "Enter your password to confirm" });
+        }
+
+        const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
+        if (!user) return res.status(404).json({ message: "User not found" });
+        if (!(await bcrypt.compare(password, user.password))) {
+            return res.status(403).json({ message: "That password isn't right" });
+        }
+
+        // MongoDB doesn't cascade, so remove everything that points at the user or their projects.
+        const ownPosts = await prisma.post.findMany({ where: { authorId: userId }, select: { id: true } });
+        const postIds = ownPosts.map((p) => p.id);
+        const touchesUser = (field) => ({ OR: [{ [field]: userId }, { postId: { in: postIds } }] });
+
+        await prisma.$transaction([
+            prisma.comment.deleteMany({ where: touchesUser("authorId") }),
+            prisma.like.deleteMany({ where: touchesUser("authorId") }),
+            prisma.joinRequest.deleteMany({ where: touchesUser("userId") }),
+            prisma.post.deleteMany({ where: { authorId: userId } }),
+            prisma.user.delete({ where: { id: userId } }),
+        ]);
+
+        res.json({ message: "Account deleted" });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Failed to delete account" });
     }
 };
